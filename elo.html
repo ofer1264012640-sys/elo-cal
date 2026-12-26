@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מחשבון דירוג Elo</title>
+<meta name="claude:search" content="מחשבון דירוג Elo פשוט לשחמט על רקע כחול כהה. מקלידים את הדירוג שלך ושל היריב, בוחרים את מקדם ה-K שלך ולוחצים חשב, ומופיעה טבלה עם השינוי בדירוג והדירוג החדש בניצחון, בתיקו ובהפסד, עם מתג לעיגול המספרים. Elo rating calculator, chess rating change.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1b3a;--panel:#14264d;--line:#2a3f6e;--ink:#f2f5fb;--mut:#9fb0d0;--acc:#4da3ff;--up:#5fe08f;--down:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+main{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;padding:32px max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 24px}
+form{display:grid;gap:18px;max-width:460px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:end}
+label{display:block;font-size:15px;color:var(--mut);margin-bottom:6px}
+input,select,button{font:inherit;font-size:18px}
+input,select{width:100%;min-height:52px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:#0d1b3a}
+input{font-size:24px;font-weight:700}
+select{cursor:pointer;font-weight:500}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{min-height:52px;border:0;border-radius:10px;background:var(--acc);color:#06142e;font-weight:700;cursor:pointer;margin-top:6px}
+button:hover{filter:brightness(1.08)}
+.out{background:var(--panel);border-radius:14px;padding:clamp(18px,3vw,32px);min-height:280px;display:grid;align-content:center}
+.hint{color:var(--mut);text-align:center;margin:0}
+table{width:100%;border-collapse:collapse;font-size:20px}
+th{color:var(--mut);font-weight:500;font-size:15px;text-align:right;padding:0 12px 10px;border-bottom:1.5px solid var(--line)}
+td{padding:16px 12px;border-bottom:1px solid var(--line);font-weight:700}
+tr:last-child td{border-bottom:0}
+.n{direction:ltr;unicode-bidi:isolate;font-size:26px}
+.up{color:var(--up)}.down{color:var(--down)}.zero{color:var(--mut)}
+.note{color:var(--mut);font-size:13px;margin:14px 0 0}
+.sw{display:flex;align-items:center;gap:10px;justify-self:start;min-height:44px;margin:0 0 12px;color:var(--ink);font-size:16px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span{width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .2s;flex:none}
+.sw span::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+span{background:var(--acc)}
+.sw input:checked+span::after{transform:translateX(-20px)}
+.sw input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.sw span,.sw span::after{transition:none}}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);align-items:start}.out{min-height:0}}
+</style>
+</head>
+<body>
+<main>
+ <section>
+  <h1>מחשבון דירוג Elo</h1>
+  <form id="frm">
+   <div class="f">
+    <div><label for="me">הדירוג שלך</label><input id="me" type="number" inputmode="numeric" min="0" max="3500" value="1850"></div>
+    <div><label for="kme">K</label><select id="kme"></select></div>
+   </div>
+   <div class="f">
+    <div><label for="opp">דירוג היריב</label><input id="opp" type="number" inputmode="numeric" min="0" max="3500" value="2010"></div>
+   </div>
+   <button type="submit">חשב</button>
+  </form>
+ </section>
+ <section class="out">
+  <label class="sw"><input id="rnd" type="checkbox" role="switch"><span></span>לעגל מספרים</label>
+  <div id="out" aria-live="polite"><p class="hint">מקלידים דירוגים ולוחצים חשב</p></div>
+ </section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const ks=[10,15,16,20,24,32,40];
+$('kme').innerHTML=ks.map(k=>`<option${k===20?' selected':''}>${k}</option>`).join('');
+// FIDE Handbook B.02 table 8.1.2: upper bound of each rating-difference band; band i gives 0.50+i*0.01 to the higher-rated player
+const T=[3,10,17,25,32,39,46,53,61,68,76,83,91,98,106,113,121,129,137,145,153,162,170,179,188,197,206,215,225,235,245,256,267,278,290,302,315,328,344,357,374,391,411,432,456,484,517,559,619,735];
+const pHigh=d=>{const i=T.findIndex(x=>d<=x);return i<0?1:.5+i*.01};
+const r1=x=>String(Math.round(x*10)/10);
+const rh=x=>Math.sign(x)*Math.ceil(Math.round(Math.abs(x)*10)/10-.5); // tenths .1–.5 go down, .6–.9 go up: 6.5→6, 6.6→7, −6.5→−6
+const fmt=x=>{const s=r1(Math.abs(x));return s==='0'?'0':(x>0?'+':'−')+s};
+let shown=false;
+const calc=()=>{
+ const rnd=$('rnd').checked;
+ const me=parseFloat($('me').value),opp=parseFloat($('opp').value),k=+$('kme').value;
+ if(!isFinite(me)||!isFinite(opp)){$('out').innerHTML='<p class="hint">צריך להקליד את שני הדירוגים</p>';return}
+ const p=pHigh(Math.min(400,Math.round(Math.abs(me-opp))));
+ const E=me>=opp?p:1-p;
+ const rows=[['ניצחון',1],['תיקו',.5],['הפסד',0]].map(([t,s])=>{
+  let c=Math.round(k*(s-E)*10)/10;
+  if(rnd)c=rh(c);
+  return `<tr><td>${t}</td><td class="n ${c>0?'up':c<0?'down':'zero'}">${fmt(c)}</td><td class="n">${r1((rnd?rh(me):me)+c)}</td></tr>`}).join('');
+ $('out').innerHTML=`<table><thead><tr><th>תוצאה</th><th>שינוי בדירוג</th><th>דירוג חדש</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="note">לפי טבלת הסיכויים הרשמית של FIDE. פער של יותר מ-400 נקודות נחשב כ-400.</p>`;
+};
+try{$('rnd').checked=localStorage.getItem('elo-round')==='1'}catch(e){}
+$('frm').addEventListener('submit',e=>{e.preventDefault();shown=true;calc()});
+$('rnd').addEventListener('change',()=>{try{localStorage.setItem('elo-round',$('rnd').checked?'1':'0')}catch(e){}if(shown)calc()});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
