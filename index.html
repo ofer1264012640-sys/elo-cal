@@ -50,11 +50,11 @@ tr:last-child td{border-bottom:0}
   <h1>מחשבון דירוג Elo</h1>
   <form id="frm">
    <div class="f">
-    <div><label for="me">הדירוג שלך</label><input id="me" type="number" inputmode="numeric" min="0" max="3500" value="1850"></div>
+    <div><label for="me">הדירוג שלך</label><input id="me" type="number" inputmode="numeric" step="any" value="1850"></div>
     <div><label for="kme">K</label><select id="kme"></select></div>
    </div>
    <div class="f">
-    <div><label for="opp">דירוג היריב</label><input id="opp" type="number" inputmode="numeric" min="0" max="3500" value="2010"></div>
+    <div><label for="opp">דירוג היריב</label><input id="opp" type="number" inputmode="numeric" step="any" value="2010"></div>
    </div>
    <button type="submit">חשב</button>
   </form>
